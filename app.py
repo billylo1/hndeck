@@ -35,11 +35,11 @@ def load_csv_stories(data_dir, key, limit=30):
 def index():
     data_dir = 'data'
     stories = {
-        'Top': load_csv_stories(data_dir, 'top'),
+        'Active': load_csv_stories(data_dir, 'active'),
         'New': load_csv_stories(data_dir, 'new'),
         'Ask HN': load_csv_stories(data_dir, 'ask'),
         'Show HN': load_csv_stories(data_dir, 'show'),
-        'New Show HN': load_csv_stories(data_dir, 'shownew'),
+        'Interesting': load_csv_stories(data_dir, 'pool'),
     }
 
     return render_template(

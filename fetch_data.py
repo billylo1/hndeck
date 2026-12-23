@@ -1,8 +1,15 @@
 import csv
 import os
+import re
 from urllib.parse import urlparse
 
 import requests
+
+
+def fetch_html_story_ids(url):
+    response = requests.get(url, timeout=180, headers={'User-Agent': 'hndeck/1.0'})
+    response.raise_for_status()
+    return re.findall(r'class="athing[^"]*"\s+id="(\d+)"', response.text)
 
 
 def scrape_item(story):
@@ -41,21 +48,30 @@ if __name__ == '__main__':
     os.makedirs(data_dir, exist_ok=True)
 
     urls = {
-        'top': 'https://hacker-news.firebaseio.com/v0/topstories.json?print=pretty',
         'new': 'https://hacker-news.firebaseio.com/v0/newstories.json?print=pretty',
         'ask': 'https://hacker-news.firebaseio.com/v0/askstories.json?print=pretty',
         'show': 'https://hacker-news.firebaseio.com/v0/showstories.json?print=pretty',
     }
 
+    html_urls = {
+        'active': 'https://news.ycombinator.com/active',
+        'pool': 'https://news.ycombinator.com/pool',
+    }
+
     sub_domains = ('www.', 'mail.', 'blog.', 'ns.', 'smtp.', 'webmail.', 'docs.', 'jobs.', 'cs.', 'apply.', 'boards.')
 
-    for key, value in urls.items():
+    feeds = {**urls, **html_urls}
+    for key, value in feeds.items():
         print(f'Scraping {key}')
 
         try:
-            response = requests.get(value, timeout=180)
-            stories = response.json()
-        except:
+            if key in html_urls:
+                stories = fetch_html_story_ids(value)
+            else:
+                response = requests.get(value, timeout=180)
+                stories = response.json()
+        except Exception as e:
+            print(f'Error fetching {key}: {e}')
             continue
 
         items = []
@@ -68,30 +84,8 @@ if __name__ == '__main__':
         if not items:
             continue
 
+        fieldnames = list(dict.fromkeys(k for item in items for k in item.keys()))
         with open(os.path.join(data_dir, f'{key}.csv'), 'w') as file:
-            writer = csv.DictWriter(file, fieldnames=items[0].keys())
-            writer.writeheader()
-            writer.writerows(items)
-
-    # Special handling for "New Show HN" - filter newest stories for "Show HN:" titles
-    print('Scraping shownew')
-    try:
-        response = requests.get('https://hacker-news.firebaseio.com/v0/newstories.json?print=pretty', timeout=180)
-        new_stories = response.json()
-    except:
-        new_stories = []
-
-    items = []
-    for story_id in new_stories:
-        item = scrape_item(story_id)
-        if item and item.get('title', '').startswith('Show HN:'):
-            print(item)
-            items.append(item)
-            if len(items) >= 30:
-                break
-
-    if items:
-        with open(os.path.join(data_dir, 'shownew.csv'), 'w') as file:
-            writer = csv.DictWriter(file, fieldnames=items[0].keys())
+            writer = csv.DictWriter(file, fieldnames=fieldnames)
             writer.writeheader()
             writer.writerows(items)
