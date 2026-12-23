@@ -22,4 +22,8 @@ Collect data, alternatively schedule fetch_data.py as cron job
 Run server
 
     $ python app.py
+
+## Deployment
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for production hosting configuration (`fu1`), systemd service, cron jobs, and deploy steps.
     
